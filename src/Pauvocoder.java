@@ -142,8 +142,7 @@ public class Pauvocoder {
      * @return dilated wav
      */
     public static double[] vocodeSimpleOver(double[] inputWav, double dilatation) {
-        int seqJump = (int) (dilatation * SEQUENCE); // Taille du saut (illustration représentative)
-        int subSeq = SEQUENCE - OVERLAP;
+        int seqJump = (int) (dilatation * SEQUENCE) - OVERLAP; // Taille du saut (illustration représentative)
         double attenuation = 1.0 / OVERLAP;
         double[] newWav = new double[(int) (inputWav.length / dilatation)]; // Nouveau tableau de la bonne taille
 
@@ -152,10 +151,10 @@ public class Pauvocoder {
 
 
         if (dilatation < 1) {
-            int seqAdded = subSeq - seqJump; // Taille de sequence ajouté
+            int seqAdded = SEQUENCE - seqJump; // Taille de sequence ajouté
 
             while (inputCounter < inputWav.length && newCounter < newWav.length) {
-                while (currentSeq < subSeq && inputCounter < inputWav.length && newCounter < newWav.length) {
+                while (currentSeq < SEQUENCE && inputCounter < inputWav.length && newCounter < newWav.length) {
 
                     if (currentSeq < OVERLAP) {
                         if (newWav[newCounter] == 0) {
@@ -181,9 +180,13 @@ public class Pauvocoder {
                     inputCounter++;
                 }
 
+                if (newCounter >= newWav.length || inputCounter >= inputWav.length){
+                    break;
+                }
+
                 newCounter -= OVERLAP;
 
-                inputCounter -= (seqAdded);
+                inputCounter -= seqAdded;
                 currentSeq = 0;
 
                 System.out.println("Input : " + inputCounter + ", New : " + newCounter);
@@ -192,10 +195,10 @@ public class Pauvocoder {
 
 
         } else if (dilatation > 1) {
-            int seqRemoved = seqJump - subSeq; // Taille de sequence supprimé
+            int seqRemoved = seqJump - SEQUENCE; // Taille de sequence supprimé
 
             while (inputCounter < inputWav.length && newCounter < newWav.length) {
-                while (currentSeq < subSeq && inputCounter < inputWav.length && newCounter < newWav.length) {
+                while (currentSeq < SEQUENCE && inputCounter < inputWav.length && newCounter < newWav.length) {
 
                     if (currentSeq < OVERLAP) {
                         if (newWav[newCounter] == 0) {
@@ -225,7 +228,7 @@ public class Pauvocoder {
                 newCounter -= OVERLAP;
 
 
-                inputCounter += (seqRemoved - (OVERLAP * 2));
+                inputCounter += seqRemoved;
                 currentSeq = 0;
 
             }
