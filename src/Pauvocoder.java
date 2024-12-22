@@ -36,21 +36,19 @@ public class Pauvocoder {
         StdAudio.save(outPutFile + "Simple.wav", outputWav);
 
         // Simple dilatation with overlaping
-        outputWav = vocodeSimpleOver(newPitchWav, 1.0/freqScale);
-        StdAudio.save(outPutFile+"SimpleOver.wav", outputWav);
+        outputWav = vocodeSimpleOver(newPitchWav, 1.0 / freqScale);
+        StdAudio.save(outPutFile + "SimpleOver.wav", outputWav);
 
         // Simple dilatation with overlaping and maximum cross correlation search
-        outputWav = vocodeSimpleOverCross(newPitchWav, 1.0/freqScale);
-        StdAudio.save(outPutFile+"SimpleOverCross.wav", outputWav);
+        outputWav = vocodeSimpleOverCross(newPitchWav, 1.0 / freqScale);
+        StdAudio.save(outPutFile + "SimpleOverCross.wav", outputWav);
 
         /*joue(outputWav);*/
 
         // Some echo above all
-        /*outputWav = echo(outputWav, 100, 0.7);
-        StdAudio.save(outPutFile + "SimpleOverCrossEcho.wav", outputWav);*/
+        outputWav = echo(outputWav, 100, 0.5);
+        StdAudio.save(outPutFile + "SimpleOverCrossEcho.wav", outputWav);
 
-        // Display waveform
-        /*displayWaveform(outputWav);*/
 
     }
 
@@ -182,7 +180,7 @@ public class Pauvocoder {
                     inputCounter++;
                 }
 
-                if (newCounter >= newWav.length || inputCounter >= inputWav.length){
+                if (newCounter >= newWav.length || inputCounter >= inputWav.length) {
                     break;
                 }
 
@@ -253,7 +251,8 @@ public class Pauvocoder {
 
         int inputCounter = 0, newCounter = 0;
         int currentSeq = 0;
-        int decStart = 0, indexMaxCorrel = 0;;
+        int decStart = 0, indexMaxCorrel = 0;
+        ;
 
         if (dilatation < 1) {
             int seqAdded = SEQUENCE - seqJump; // Taille de sequence ajouté
@@ -285,7 +284,7 @@ public class Pauvocoder {
                     inputCounter++;
                 }
 
-                if (newCounter >= newWav.length || inputCounter >= inputWav.length){
+                if (newCounter >= newWav.length || inputCounter >= inputWav.length) {
                     break;
                 }
 
@@ -306,13 +305,12 @@ public class Pauvocoder {
 
                 // find the index of the maximum correlation in seekBestCorrel => offset
                 indexMaxCorrel = 0;
-                for (int i = 0; i < seekBestCorrel.length; i++){
-                    if (seekBestCorrel[i] > indexMaxCorrel){
+                for (int i = 0; i < seekBestCorrel.length; i++) {
+                    if (seekBestCorrel[i] > seekBestCorrel[indexMaxCorrel]) {
                         indexMaxCorrel = i;
                     }
                 }
                 inputCounter += indexMaxCorrel; //indexMaxCorrel = best offset
-
 
 
                 currentSeq = 0;
@@ -366,8 +364,8 @@ public class Pauvocoder {
 
                 // find the index of the maximum correlation in seekBestCorrel => offset
                 indexMaxCorrel = 0;
-                for (int i = 0; i < seekBestCorrel.length; i++){
-                    if (seekBestCorrel[i] > indexMaxCorrel){
+                for (int i = 0; i < seekBestCorrel.length; i++) {
+                    if (seekBestCorrel[i] > seekBestCorrel[indexMaxCorrel]) {
                         indexMaxCorrel = i;
                     }
                 }
@@ -391,12 +389,12 @@ public class Pauvocoder {
      * @param offset
      * @param decStart
      */
-    public static double[] crossCorrel(double[] wav, int offset, int decStart){
+    public static double[] crossCorrel(double[] wav, int offset, int decStart) {
         double[] corr = new double[OVERLAP]; // list of doubles to save the "scores of each overlap" => make an avg of it to get ttl score of correleation ?
-        int incStop = + offset + OVERLAP; // end of increase
+        int incStop = +offset + OVERLAP; // end of increase
 
         for (int i = decStart, j = 0; i < decStart + OVERLAP && decStart + OVERLAP < wav.length && incStop < wav.length;
-                i++, j++){
+             i++, j++) {
 
             corr[j] = wav[decStart + j] * wav[incStop - j];
         }
@@ -425,33 +423,39 @@ public class Pauvocoder {
         }
 
         StdDraw.close();
-        isWindowInit=false;
+        isWindowInit = false;
 //        throw new UnsupportedOperationException("Not implemented yet");
     }
 
     /**
      * Add an echo to the wav
      *
-     * @param wav
-     * @param delay in msec
-     * @param gain
+     * @param input
+     * @param delayMs in msec
+     * @param attn
      * @return wav with echo
      */
-    public static double[] echo(double[] wav, double delay, double gain) {
-        if (gain < -1 || gain > 1) {
-            throw new IllegalArgumentException("Gain must be between -1 and 1");
+    public static double[] echo(double[] input, double delayMs, double attn) {
+        int delaySamples = (int) Math.round(delayMs * (SEQUENCE / 100.0));
+        double[] echoedWav = new double[input.length + delaySamples];
+
+        // Copy the original wav
+        for (int i = 0; i < input.length; i++) {
+            echoedWav[i] = input[i];
         }
 
-        int delaySamples = (int) Math.round(delay * 10);
-        double[] echoedWav = new double[wav.length + delaySamples];
+        // Add the echo
+        for (int i = 0; i < input.length && delaySamples + i < echoedWav.length; i++) {
 
-        for (int i = 0; i < wav.length; i++) {
-            echoedWav[i] = wav[i];
+            echoedWav[delaySamples + i] += input[i] * attn;
 
-            int echoIndex = i + delaySamples;
-            if (echoIndex < echoedWav.length) {
-                echoedWav[echoIndex] += wav[i] * gain;
+            // Make sure it stays between -1 and 1
+            if (echoedWav[delaySamples + i] > 1.0) {
+                echoedWav[delaySamples + i] = 1.0;
+            } else if (echoedWav[delaySamples + i] < -1.0) {
+                echoedWav[delaySamples + i] = -1.0;
             }
+
         }
 
         return echoedWav;
@@ -471,7 +475,7 @@ public class Pauvocoder {
         StdDraw.line(0, 0, wav.length, 0);
 
         StdDraw.setPenColor(StdDraw.BLUE);
-        for (int i = 1; i < wav.length; i+=20) {
+        for (int i = 1; i < wav.length; i += 20) {
             StdDraw.line(i, -wav[i], i, wav[i]);
         }
         StdDraw.show();
@@ -482,12 +486,12 @@ public class Pauvocoder {
 
     // TODO : Fix possible pour le pb de création de window si appel displayWaveform individuel (sans joue)
     private static boolean isWindowInit = false;
-    private static int windowSize = 4000;
+    private static int windowSize = 5000;
 
     public static void initWindow(int windowSize) {
         if (!isWindowInit) {
             StdDraw.enableDoubleBuffering();
-            StdDraw.setCanvasSize(1875, 750);
+            StdDraw.setCanvasSize(1700, 750);
             StdDraw.setXscale(0, windowSize);
             StdDraw.setYscale(-1, 1);
             isWindowInit = true;
