@@ -14,6 +14,8 @@ public class PauvocoderGUI {
     public static boolean playWav = false;
     public static int currentSample = 0;
 
+    public static boolean simple = false, simpleOver = false, simpleOverCross = false;
+
     public static void main(String[] args) {
         setup();
 
@@ -28,29 +30,22 @@ public class PauvocoderGUI {
                     if (StdDraw.mouseX() >= 50 && StdDraw.mouseX() <= 110 &&
                             StdDraw.mouseY() >= 230 && StdDraw.mouseY() <= 260){
                         reduceFreq();
-                        newPitchWav = Pauvocoder.resample(inputWav, freqScale);
-                        outputWav = newPitchWav;
                     }
                     if (StdDraw.mouseX() >= 220 && StdDraw.mouseX() <= 280 &&
                             StdDraw.mouseY() >= 230 && StdDraw.mouseY() <= 260){
                         addFreq();
-                        newPitchWav = Pauvocoder.resample(inputWav, freqScale);
-                        outputWav = newPitchWav;
                     }
 
                     if (StdDraw.mouseX() >= 50 && StdDraw.mouseX() <= 200 &&
                             StdDraw.mouseY() >= 120 && StdDraw.mouseY() <= 180){
-                        outputWav = Pauvocoder.vocodeSimple(newPitchWav, 1.0/freqScale);
                         selectOption(1);
                     }
                     if (StdDraw.mouseX() >= 275 && StdDraw.mouseX() <= 425 &&
                             StdDraw.mouseY() >= 120 && StdDraw.mouseY() <= 180){
-                        outputWav = Pauvocoder.vocodeSimpleOver(newPitchWav, 1.0/freqScale);
                         selectOption(2);
                     }
                     if (StdDraw.mouseX() >= 500 && StdDraw.mouseX() <= 650 &&
                             StdDraw.mouseY() >= 120 && StdDraw.mouseY() <= 180){
-                        outputWav = Pauvocoder.vocodeSimpleOverCross(newPitchWav, 1.0/freqScale);
                         selectOption(3);
 
                     }
@@ -67,6 +62,16 @@ public class PauvocoderGUI {
                     StdDraw.rectangle(650, 260, 75, 30);
                     if (StdDraw.mouseX() >= 375 && StdDraw.mouseX() <= 525 &&
                             StdDraw.mouseY() >= 230 && StdDraw.mouseY() <= 290){
+                        newPitchWav = Pauvocoder.resample(inputWav, freqScale);
+                        if (simple){
+                            outputWav = Pauvocoder.vocodeSimple(newPitchWav, 1.0/freqScale);
+                        } else if (simpleOver) {
+                            outputWav = Pauvocoder.vocodeSimpleOver(newPitchWav, 1.0/freqScale);
+                        } else if (simpleOverCross) {
+                            outputWav = Pauvocoder.vocodeSimpleOverCross(newPitchWav, 1.0/freqScale);
+                        } else {
+                            outputWav = newPitchWav;
+                        }
                         playWav = true;
                     }
 
@@ -197,11 +202,26 @@ public class PauvocoderGUI {
 
         StdDraw.setPenColor(StdDraw.LIGHT_GRAY);
         if (option == 1){
-            StdDraw.filledRectangle(125, 150, 75, 30);
+            simple = !simple;
+            simpleOver = false;
+            simpleOverCross = false;
+            if (simple) {
+                StdDraw.filledRectangle(125, 150, 75, 30);
+            }
         } else if (option == 2){
-            StdDraw.filledRectangle(350, 150, 75, 30);
+            simple = false;
+            simpleOver = !simpleOver;
+            simpleOverCross = false;
+            if (simpleOver) {
+                StdDraw.filledRectangle(350, 150, 75, 30);
+            }
         } else if (option == 3) {
-            StdDraw.filledRectangle(575, 150, 75, 30);
+            simple = false;
+            simpleOver = false;
+            simpleOverCross = !simpleOverCross;
+            if (simpleOverCross) {
+                StdDraw.filledRectangle(575, 150, 75, 30);
+            }
         }
 
         addedSetup();

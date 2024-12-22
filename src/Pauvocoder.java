@@ -1,3 +1,5 @@
+import java.util.Arrays;
+
 import static java.lang.System.exit;
 import static java.lang.System.in;
 
@@ -38,8 +40,8 @@ public class Pauvocoder {
         StdAudio.save(outPutFile+"SimpleOver.wav", outputWav);
 
         // Simple dilatation with overlaping and maximum cross correlation search
-        /*outputWav = vocodeSimpleOverCross(newPitchWav, 1.0/freqScale);
-        StdAudio.save(outPutFile+"SimpleOverCross.wav", outputWav);*/
+        outputWav = vocodeSimpleOverCross(newPitchWav, 1.0/freqScale);
+        StdAudio.save(outPutFile+"SimpleOverCross.wav", outputWav);
 
         /*joue(outputWav);*/
 
@@ -188,8 +190,6 @@ public class Pauvocoder {
 
                 inputCounter -= seqAdded;
                 currentSeq = 0;
-
-                System.out.println("Input : " + inputCounter + ", New : " + newCounter);
             }
             return newWav;
 
@@ -247,20 +247,19 @@ public class Pauvocoder {
      * @return dilated wav
      */
     public static double[] vocodeSimpleOverCross(double[] inputWav, double dilatation) {
-        int seqJump = (int) (dilatation * SEQUENCE); // Taille du saut (illustration représentative)
-        int subSeq = SEQUENCE - OVERLAP;
+        int seqJump = (int) (dilatation * SEQUENCE) - OVERLAP; // Taille du saut (illustration représentative)
         double attenuation = 1.0 / OVERLAP;
         double[] newWav = new double[(int) (inputWav.length / dilatation)]; // Nouveau tableau de la bonne taille
 
         int inputCounter = 0, newCounter = 0;
         int currentSeq = 0;
-        boolean firstSeq = true;
+        int decStart = 0, indexMaxCorrel = 0;;
 
         if (dilatation < 1) {
             int seqAdded = SEQUENCE - seqJump; // Taille de sequence ajouté
 
             while (inputCounter < inputWav.length && newCounter < newWav.length) {
-                while (currentSeq < subSeq && inputCounter < inputWav.length && newCounter < newWav.length) {
+                while (currentSeq < SEQUENCE && inputCounter < inputWav.length && newCounter < newWav.length) {
 
                     if (currentSeq < OVERLAP) {
                         if (newWav[newCounter] == 0) {
@@ -286,14 +285,37 @@ public class Pauvocoder {
                     inputCounter++;
                 }
 
-                if (firstSeq) {
-                    firstSeq = false;
-                    newCounter -= OVERLAP;
+                if (newCounter >= newWav.length || inputCounter >= inputWav.length){
+                    break;
                 }
 
-                inputCounter -= seqAdded;
-                currentSeq = 0;
+                newCounter -= OVERLAP;
 
+                decStart = inputCounter - OVERLAP;
+
+                inputCounter -= indexMaxCorrel;
+                inputCounter -= seqAdded;
+
+                double[] seekBestCorrel = new double[SEEK_WINDOW];
+
+                for (int i = 0, offset = inputCounter; offset < inputCounter + SEEK_WINDOW && inputCounter + SEEK_WINDOW < inputWav.length; i++, offset++) {
+
+                    double[] correl = crossCorrel(inputWav, offset, decStart);
+                    seekBestCorrel[i] = Arrays.stream(correl).sum();
+                }
+
+                // find the index of the maximum correlation in seekBestCorrel => offset
+                indexMaxCorrel = 0;
+                for (int i = 0; i < seekBestCorrel.length; i++){
+                    if (seekBestCorrel[i] > indexMaxCorrel){
+                        indexMaxCorrel = i;
+                    }
+                }
+                inputCounter += indexMaxCorrel; //indexMaxCorrel = best offset
+
+
+
+                currentSeq = 0;
             }
             return newWav;
 
@@ -302,13 +324,13 @@ public class Pauvocoder {
             int seqRemoved = seqJump - SEQUENCE; // Taille de sequence supprimé
 
             while (inputCounter < inputWav.length && newCounter < newWav.length) {
-                while (currentSeq < subSeq && inputCounter < inputWav.length && newCounter < newWav.length) {
+                while (currentSeq < SEQUENCE && inputCounter < inputWav.length && newCounter < newWav.length) {
 
                     if (currentSeq < OVERLAP) {
                         if (newWav[newCounter] == 0) {
                             newWav[newCounter] = inputWav[inputCounter] * (attenuation * currentSeq);
                         } else {
-                            double addition = newWav[newCounter] + (inputWav[inputCounter] * (attenuation * currentSeq));
+                            double addition = (newWav[newCounter] + (inputWav[inputCounter] * (attenuation * currentSeq)));
                             newWav[newCounter] = addition;
                         }
 
@@ -328,16 +350,29 @@ public class Pauvocoder {
                     inputCounter++;
                 }
 
-                if (firstSeq) {
-                    firstSeq = false;
-                    newCounter -= OVERLAP;
+                newCounter -= OVERLAP;
+                decStart = inputCounter - OVERLAP;
+
+                inputCounter -= indexMaxCorrel;
+                inputCounter += seqRemoved;
+
+                double[] seekBestCorrel = new double[SEEK_WINDOW];
+
+                for (int i = 0, offset = inputCounter; offset < inputCounter + SEEK_WINDOW && inputCounter + SEEK_WINDOW < inputWav.length; i++, offset++) {
+
+                    double[] correl = crossCorrel(inputWav, offset, decStart);
+                    seekBestCorrel[i] = Arrays.stream(correl).sum();
                 }
 
-                if (inputCounter + seqRemoved + SEEK_WINDOW < inputWav.length) {
-                    inputCounter = getBestCross(inputWav, inputCounter, inputCounter + seqRemoved);
-                } else {
-                    inputCounter += seqRemoved;
+                // find the index of the maximum correlation in seekBestCorrel => offset
+                indexMaxCorrel = 0;
+                for (int i = 0; i < seekBestCorrel.length; i++){
+                    if (seekBestCorrel[i] > indexMaxCorrel){
+                        indexMaxCorrel = i;
+                    }
                 }
+                inputCounter += indexMaxCorrel; //indexMaxCorrel = best offset
+
                 currentSeq = 0;
 
             }
@@ -350,39 +385,22 @@ public class Pauvocoder {
 
 
     /**
-     * Return the position where the next sequence should start, depending on the best correspondence
+     * Initialize a StdDraw window if none exist
      *
      * @param wav
+     * @param offset
      * @param decStart
-     * @param lookStart
-     * @return
      */
-    public static int getBestCross(double[] wav, int decStart, int lookStart) {
-        int suivStartLow = lookStart;
-        int suivStartHigh = lookStart;
-        double neededMatch = wav[decStart];
-        double currentMatchLow = -1;
-        double currentMatchHigh = 1;
+    public static double[] crossCorrel(double[] wav, int offset, int decStart){
+        double[] corr = new double[OVERLAP]; // list of doubles to save the "scores of each overlap" => make an avg of it to get ttl score of correleation ?
+        int incStop = + offset + OVERLAP; // end of increase
 
-        for (int i = 0; i < SEEK_WINDOW; i++) {
-            double currentValue = wav[lookStart + i];
-            if (currentValue >= currentMatchLow && currentValue <= neededMatch) {
-                currentMatchLow = currentValue;
-                suivStartLow = lookStart + i;
-            } else if (currentValue <= currentMatchHigh && currentValue >= neededMatch) {
-                currentMatchHigh = currentValue;
-                suivStartHigh = lookStart + i;
-            }
+        for (int i = decStart, j = 0; i < decStart + OVERLAP && decStart + OVERLAP < wav.length && incStop < wav.length;
+                i++, j++){
+
+            corr[j] = wav[decStart + j] * wav[incStop - j];
         }
-
-        double diffLow = neededMatch - currentMatchLow;
-        double diffHigh = currentMatchHigh - neededMatch;
-
-        if (diffLow < diffHigh) {
-            return suivStartLow;
-        } else {
-            return suivStartHigh;
-        }
+        return corr;
     }
 
 
