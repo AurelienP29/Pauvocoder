@@ -532,7 +532,7 @@ public class Pauvocoder {
     public static double[] crossCorrel(double[] wav, int offset, int decStart) {
         // list of doubles to save the "scores of each overlap" => make an avg of it to get ttl score of correleation ?
         double[] corr = new double[OVERLAP];
-        int incStop = +offset + OVERLAP; // end of increase
+        int incStop = offset + OVERLAP; // end of increase
 
         for (int i = decStart, j = 0;
              i < decStart + OVERLAP && decStart + OVERLAP < wav.length
