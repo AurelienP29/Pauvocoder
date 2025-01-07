@@ -1,18 +1,32 @@
+import java.util.Random;
+
 public class Main {
 
-    public static void main(String[] args) {
-        double[] sig1 = new double[10];
-        double[] sig2 = new double[10];
+    public static void main(String[] args1) {
+        int size = 5000; // Taille des tableaux
+        double[] sig1 = new double[size];
+        double[] sig2 = new double[size];
 
-        for (int i = 1; i <= 10; i++) {
-            sig1[i - 1] = i;
-            sig2[i - 1] = i;
+        Random random = new Random();
+
+        for (int i = 0; i < size; i++) {
+            sig1[i] = -1 + 2 * random.nextDouble(); // Génère un double entre -1 et 1
+            sig2[i] = -1 + 2 * random.nextDouble(); // Génère un double entre -1 et 1
+            /*sig1[i] = i +1;
+            sig2[i] = i+1;*/
+
         }
 
-        double[] correl = CrossCorrelation1.crosscorrelation(sig1, sig2);
+        long startTime = System.nanoTime();
 
-        for (int i = 0; i < correl.length; i++){
+        double[] correl = CrossCorrelation2.crosscorrelation(sig1, sig2);
+
+        long stopTime = System.nanoTime();
+        System.out.println((stopTime - startTime) + " ms");
+
+        /*for (int i = 0; i < correl.length; i++){
             System.out.println(correl[i]);
-        }
+        }*/
+
     }
 }
